@@ -1,6 +1,6 @@
 ---
 name: sci-papers-downloder
-description: Search papers from Scopus and then download PDFs by DOI using Unpaywall first, with optional scihub-cli fallback. Includes quantity-aware and latest-aware handling.
+description: Search and download academic papers / 检索和下载论文. Search Scopus (Elsevier) and Google Scholar (SerpAPI) by default, or user-specified sources; extract DOI and reuse the Unpaywall-first downloader with optional scihub-cli fallback. Includes quantity and freshness handling.
 ---
 
 # sci papers downloder
@@ -9,9 +9,39 @@ description: Search papers from Scopus and then download PDFs by DOI using Unpay
 
 Use this pipeline:
 
-1. Search Scopus to get metadata (title, DOI, year, source, cited-by).
+1. Announce selected sources, then search Scopus (Elsevier) and Google Scholar (SerpAPI) by default. If the user specifies sources, use only those.
 2. Download by DOI via Unpaywall first.
 3. If needed, fallback to `scihub-cli`.
+
+## Start here: source selection and execution
+
+This section controls source selection for the whole skill. The scripts keep
+their existing interfaces; the agent coordinates search and hands DOI files to
+the original downloader. Read [references/multi-source-search.md](references/multi-source-search.md)
+for the multi-source workflow, merging, bounded quantity handling and reporting.
+
+- No source specified: select **all supported sources**, currently Scopus
+  (Elsevier) and Google Scholar (SerpAPI).
+- A source or subset is explicitly specified: use only that selection. Respect
+  exclusions such as "不要 Elsevier". Do not substitute another source silently.
+- Before searching, tell the user which sources will be used, for example:
+  "本次将使用 Scopus（Elsevier）和谷歌学术（SerpAPI）搜索，合并去重 DOI 后使用原有下载流程。"
+- Check credential presence without printing credential values. Report missing
+  credentials and failed sources individually. Continue other selected sources
+  when possible, and state clearly if the full selection could not be searched.
+- For the default multi-source request, search both sources before downloading,
+  merge and deduplicate DOI candidates, then use `download_open_access.py`.
+  Do not run the Scopus-only end-to-end script as the entire default workflow.
+- If the user already supplies DOIs and asks only to download, use the original
+  downloader directly; no source search is necessary.
+- Resolve script paths relative to this installed `SKILL.md`, not the shell's
+  current directory. Write search files, DOI lists and downloads to the user's
+  task directory. Use an available Python 3 interpreter.
+
+The portable identity is `sci-papers-downloder` (`name` in this file).
+`agents/openai.yaml` sets the same display name for hosts that read it. Skill
+selectors, slash commands and installation are host features; this file does
+not register a universal `/display_name` command. See the README for installation.
 
 ## One-time setup (persistent env, no per-command params)
 
@@ -20,6 +50,7 @@ Add credentials to `~/.bashrc`:
 ```bash
 # >>> sci papers downloder env >>>
 export ELSEVIER_API_KEY="<your_elsevier_key>"
+export SERPAPI_API_KEY="<your_serpapi_key>"
 export UNPAYWALL_EMAIL="<your_unpaywall_email>"
 # <<< sci papers downloder env <<<
 ```
@@ -41,7 +72,10 @@ uv tool install git+https://github.com/Oxidane-bot/scihub-cli.git
 
 ## Intent mapping: quantity + freshness
 
-This section is the **no-context deterministic policy** for other agents.
+This section is the **no-context deterministic policy** for quantity and freshness.
+The Scopus sort expressions below apply to Scopus only. Use the Google Scholar
+sort mapping in its section for that source; multi-source caps are shared across
+sources, as described in the linked workflow.
 
 ### Quantity mapping (Chinese wording)
 
@@ -73,9 +107,11 @@ This section is the **no-context deterministic policy** for other agents.
 3. latest keyword implies date-first ranking (`-coverDate`)
 4. if latest is requested and no year is given, use 3-year window
 
-## Recommended command (end-to-end)
+## Original Scopus-only command (end-to-end)
 
-Use `scripts/topic_batch_download.py` for search + download in one step.
+Use `scripts/topic_batch_download.py` for explicitly Scopus-only search + download
+in one step. For the default all-source task, follow the multi-source workflow
+above and use the original DOI downloader after merging search results.
 
 ### Standard batch
 
@@ -131,6 +167,8 @@ python3 scripts/download_open_access.py --doi-file ./dois.txt --outdir ./downloa
 Include:
 
 - query + sort + year filter (`from_year`)
+- selected sources, actually searched sources, and missing/failed sources
+- per-source hit/scan counts and the origins of each merged DOI
 - total hits + scanned entries + candidate DOI count
 - attempted DOI count + downloaded count
 - per DOI status/method/path/error
@@ -140,3 +178,48 @@ Include:
 - `scripts/search_scopus.py`: Scopus query + metadata extraction
 - `scripts/download_open_access.py`: Unpaywall + fallback downloader
 - `scripts/topic_batch_download.py`: quantity-aware and latest-aware end-to-end runner
+
+## Additional search source: Google Scholar via SerpAPI
+
+The original Scopus scripts, quantity plans and download implementation stay unchanged.
+When the user specifies Google Scholar / 谷歌学术 / SerpAPI, use
+`scripts/search_google_scholar.py` to search and extract DOI metadata. If no
+source is specified, search it alongside Scopus under the source-selection rule above.
+
+Set `SERPAPI_API_KEY` (or use `--api-key`). Search does not require an Elsevier
+key or Unpaywall email. No extra Python packages are needed.
+
+For search followed by download, export DOIs with `--doi-out`, then pass that
+file directly to the existing `download_open_access.py --doi-file` interface:
+
+```bash
+export SERPAPI_API_KEY="<your_serpapi_key>"
+python3 scripts/search_google_scholar.py --keywords "pedestrian simulation" --count 20 --json --out scholar_results.json --doi-out scholar_dois.txt
+python3 scripts/download_open_access.py --doi-file scholar_dois.txt --outdir ./downloads --scihub-fallback auto
+```
+
+The search script only writes metadata and DOI output; it does not download or
+invoke a downloader. Download credentials, Unpaywall-first behavior, fallback,
+timeouts and result handling remain those of the original download script.
+No new batch-download runner is provided.
+
+Search-specific details:
+
+- `--query` uses Google Scholar syntax, not Scopus syntax. `--title` is a quoted
+  title search, not a guaranteed exact match.
+- DOI is extracted only from explicit DOI metadata or result/resource URLs,
+  never invented from a title or snippet. Metadata retains missing DOI entries;
+  the DOI file omits them and deduplicates case-insensitively, one DOI per line.
+  An export with no DOI is empty; do not invoke the downloader for an empty file.
+- `--count` bounds scanned results across pages, not successful downloads.
+  Each page requests at most 20 results and can consume SerpAPI quota.
+- `--latest` filters the last 3 years; `--from-year` takes precedence. Recent
+  searches default to `--sort year`, ranking only the bounded fetched set by
+  publication year. It does not guarantee globally newest results.
+  `--sort relevance` keeps relevance order; `--sort date` also restricts to
+  articles added in the last year. Scopus sort expressions do not apply.
+- `--json --out` saves metadata; `--doi-out` independently saves the DOI list.
+  Use different paths. JSON includes source, query, year filter, scanned count,
+  API request count and approximate total hits (`null` if unavailable).
+
+API reference: [SerpAPI Google Scholar API](https://serpapi.com/google-scholar-api).
