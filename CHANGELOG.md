@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3] - 2026-12-02
+
+- Document Crossref journal and publisher filters and link both READMEs to the shared journal ISSN catalog (Crossref snapshot retrieved 2026-12-02).
+
+- Add Crossref and Springer Nature Meta v2 for DOI discovery. Announce all four sources by default and honor explicit selections.
+
 ## [1.2]
 
 - After Unpaywall, automatically check official PMC copies before the optional Sci-Hub fallback.

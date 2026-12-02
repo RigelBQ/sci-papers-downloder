@@ -1,13 +1,13 @@
 ---
 name: sci-papers-downloder
-description: Search and download academic papers / 检索和下载论文. Search Scopus (Elsevier) and Google Scholar (SerpAPI) by default, or user-specified sources. Download by DOI via Unpaywall, then check PMC for an official PDF. Retry failed DOIs from previous reports / 重试上次失败的论文.
+description: Search and download academic papers / 检索和下载论文. Search Scopus (Elsevier), Google Scholar (SerpAPI), Crossref and Springer Nature by default, or user-specified sources. Download by DOI via Unpaywall, then check PMC for an official PDF. Retry failed DOIs from previous reports / 重试上次失败的论文.
 ---
 
 # sci papers downloder
 
 ## Overview
 
-1. For a new topic, announce the selected sources and search them. Select both Scopus (Elsevier) and Google Scholar (SerpAPI) by default. For existing DOIs or previous download reports, skip search.
+1. For a new topic, announce the selected sources and search them. Select Scopus (Elsevier), Google Scholar (SerpAPI), Crossref and Springer Nature by default. For existing DOIs or previous download reports, skip search.
 2. Try Unpaywall first. After an unsuccessful attempt, check the official PMC record for the DOI and download its PDF when available. Then use the configured optional Sci-Hub fallback.
 3. For “重试上次失败的论文”, follow [Retry failed downloads](#retry-failed-downloads).
 
@@ -19,17 +19,18 @@ Read [references/multi-source-search.md](references/multi-source-search.md)
 for the multi-source workflow, merging, bounded quantity handling and reporting.
 
 - No source specified: select **all supported sources**, currently Scopus
-  (Elsevier) and Google Scholar (SerpAPI).
+  (Elsevier), Google Scholar (SerpAPI), Crossref and Springer Nature.
 - A source or subset is explicitly specified: use only that selection. Respect
   exclusions such as "不要 Elsevier". Do not substitute another source silently.
 - Before searching, tell the user which sources will be used, for example:
-  "本次将使用 Scopus（Elsevier）和谷歌学术（SerpAPI）搜索，合并去重 DOI 后使用原有下载流程。"
+  "本次将使用 Scopus（Elsevier）、谷歌学术（SerpAPI）、Crossref 和 Springer Nature 搜索，合并去重 DOI 后使用原有下载流程。"
 - Check credential presence without printing credential values. Report missing
   credentials and failed sources individually. Continue other selected sources
   when possible, and state clearly if the full selection could not be searched.
 - For a multi-source topic request, search the selected sources before downloading,
   merge and deduplicate DOI candidates, then use the DOI downloader.
   Do not run the Scopus-only end-to-end script as the entire default workflow.
+- For publisher- or journal-restricted requests, use Crossref with `--publisher` (member name or ID) or `--journal` (title or ISSN). Keep the topic in `--keywords` or `--title`. If a name is ambiguous, confirm the ISSN or member ID before searching. For scope-only requests omit the topic. Consult the [Crossref journal table](references/crossref-journals.csv) by specific title or ISSN when needed.
 - For existing DOIs or a request to retry previous downloads, skip source searches.
   Use the DOI downloader for new requests and the retry entry point for failed items.
 - Resolve script paths relative to this installed `SKILL.md`, not the shell's
@@ -43,12 +44,15 @@ not register a universal `/display_name` command. See the README for installatio
 
 ## One-time setup (persistent env, no per-command params)
 
+Crossref works without credentials. Springer Nature Meta v2 requires SPRINGER_NATURE_API_KEY. An optional CROSSREF_MAILTO identifies requests to Crossref.
+
 Add credentials to `~/.bashrc`:
 
 ```bash
 # >>> sci papers downloder env >>>
 export ELSEVIER_API_KEY="<your_elsevier_key>"
 export SERPAPI_API_KEY="<your_serpapi_key>"
+export SPRINGER_NATURE_API_KEY="<your_springer_nature_key>"
 export UNPAYWALL_EMAIL="<your_unpaywall_email>"
 # <<< sci papers downloder env <<<
 ```
@@ -190,6 +194,8 @@ Include:
 
 ## Resources
 
+- `scripts/search_springer_nature.py`: Springer Nature Meta v2 keyword/title search and DOI export
+- `scripts/search_crossref.py`: Crossref keyword or bibliographic title search and DOI export
 - `scripts/search_scopus.py`: Scopus query + metadata extraction
 - `scripts/download_open_access.py`: Unpaywall, official PMC copies and optional fallback
 - `scripts/download_pmc_copy.py`: shared module for checking the official PMC record and downloading its PDF
@@ -199,7 +205,7 @@ Include:
 
 When the user specifies Google Scholar / 谷歌学术 / SerpAPI, use
 `scripts/search_google_scholar.py` to search and extract DOI metadata. If no
-source is specified, search it alongside Scopus under the source-selection rule above.
+source is specified, search it alongside the other selected sources under the source-selection rule above.
 
 Set `SERPAPI_API_KEY` (or use `--api-key`). Search does not require an Elsevier
 key or Unpaywall email. No extra Python packages are needed.

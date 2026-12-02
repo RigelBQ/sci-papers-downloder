@@ -2,9 +2,9 @@
 
 [中文说明 (README.zh-CN.md)](./README.zh-CN.md)
 
-A practical AI skill for **searching papers from Elsevier/Scopus and Google Scholar via SerpAPI** and then **downloading full text by DOI/title** with this strategy:
+A practical AI skill for **searching papers from Elsevier/Scopus, Google Scholar via SerpAPI, Crossref and Springer Nature** and then **downloading full text by DOI/title** with this strategy:
 
-1. Announce and search both Scopus and Google Scholar by default, or only explicitly selected sources, then merge and deduplicate DOI candidates.
+1. Announce and search Scopus, Google Scholar, Crossref and Springer Nature by default, or only explicitly selected sources, then merge and deduplicate DOI candidates.
 2. Try legal OA download via Unpaywall first.
 3. Downloads try Unpaywall first, then check PMC for an official PDF. An article page is reported separately. The optional Sci-Hub fallback runs last.
 
@@ -13,7 +13,7 @@ A practical AI skill for **searching papers from Elsevier/Scopus and Google Scho
 ## ✨ Features
 
 - 🔎 Scopus search by keywords/title/raw query
-- 🔎 SerpAPI Google Scholar search and DOI extraction, with both sources used by default
+- 🔎 SerpAPI Google Scholar search and DOI extraction, with all four sources used by default
 - 🧾 Structured metadata output (DOI/title/year/source/cited_by)
 - ⬇️ Auto download by DOI
 - 🟢 Unpaywall first (open-access priority)
@@ -28,6 +28,7 @@ A practical AI skill for **searching papers from Elsevier/Scopus and Google Scho
 
 - `SKILL.md` - skill behavior and policy mapping
 - `agents/openai.yaml` - agent UI metadata
+- `scripts/search_crossref.py` - Crossref metadata search and DOI export (no API key)
 - `scripts/search_scopus.py` - Scopus search utility
 - `scripts/search_google_scholar.py` - SerpAPI Google Scholar search and DOI export
 - `references/multi-source-search.md` - agent procedure for source selection, merging and original download handoff
@@ -39,6 +40,26 @@ A practical AI skill for **searching papers from Elsevier/Scopus and Google Scho
 
 ### 1) Get API access
 
+#### Springer Nature
+
+Springer Nature Meta v2 requires `SPRINGER_NATURE_API_KEY`.
+
+#### Crossref
+
+For publisher- or journal-restricted requests, use Crossref with `--publisher` (member name or ID) or `--journal` (title or ISSN). Keep the topic in `--keywords` or `--title`. If a name is ambiguous, confirm the identifier before searching.
+
+For individual journals see the [journal and ISSN table (CSV)](references/crossref-journals.csv). These shortcuts select publishers.
+
+| `--publisher` | Crossref member ID |
+| --- | --- |
+| Wiley | 311 |
+| ACS | 316 |
+| RSC | 292 |
+| AAAS | 221 |
+
+
+Search Crossref alone by asking “Use only Crossref to find papers on perovskite solar cells.” Search requires no key. Optionally set `CROSSREF_MAILTO` to provide a contact email to Crossref. [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
+
 #### Elsevier / Scopus API key
 
 1. Create an account on Elsevier Developer Portal: <https://dev.elsevier.com/>
@@ -47,7 +68,7 @@ A practical AI skill for **searching papers from Elsevier/Scopus and Google Scho
 
 #### SerpAPI key
 
-Get a key from <https://serpapi.com/> for Google Scholar. The default all-source search needs both search credentials.
+Get a key from <https://serpapi.com/> for Google Scholar. Crossref can run without search credentials.
 
 #### Unpaywall email
 
@@ -149,6 +170,7 @@ First use requires Python 3. Topic searches use the selected providers' API keys
 ```powershell
 $env:ELSEVIER_API_KEY = "your_elsevier_api_key"
 $env:SERPAPI_API_KEY = "your_serpapi_api_key"
+$env:SPRINGER_NATURE_API_KEY = "<your_springer_nature_key>"
 $env:UNPAYWALL_EMAIL = "your_email@example.com"
 ```
 
@@ -183,7 +205,7 @@ python3 scripts/download_open_access.py --doi-file scholar_dois.txt --outdir ./d
 
 On Windows PowerShell use `$env:SERPAPI_API_KEY = "your_serpapi_api_key"`
 and your available Python 3 command. Explicitly request Google Scholar to use
-only this source; otherwise search both sources and follow `references/multi-source-search.md` to merge DOIs and invoke the original downloader with shared task limits.
+only this source; otherwise search all four sources and follow `references/multi-source-search.md` to merge DOIs and invoke the original downloader with shared task limits.
 
 - `--doi-out` omits missing DOIs and deduplicates case-insensitively. Metadata
   still includes entries without DOI. Skip downloading if the DOI file is empty.

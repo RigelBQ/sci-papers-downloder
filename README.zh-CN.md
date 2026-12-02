@@ -2,9 +2,9 @@
 
 [English README](./README.md)
 
-这是一个实用的 AI Skill，用于**通过 Elsevier/Scopus 和 SerpAPI 谷歌学术检索论文**，并根据 DOI/标题**自动下载全文**，流程如下：
+这是一个实用的 AI Skill，用于**通过 Elsevier/Scopus、SerpAPI 谷歌学术、Crossref 和 Springer Nature 检索论文**，并根据 DOI/标题**自动下载全文**，流程如下：
 
-1. 未指定搜索源时，先向用户列出 Scopus（Elsevier）和谷歌学术（SerpAPI），搜索两者并合并去重 DOI；指定来源时仅使用指定来源。
+1. 未指定搜索源时，先向用户列出 Scopus（Elsevier）、谷歌学术（SerpAPI）、Crossref 和 Springer Nature，搜索四个来源并合并去重 DOI；指定来源时仅使用指定来源。
 2. 优先走 Unpaywall（合法 OA）下载。
 3. 普通下载先尝试 Unpaywall。未取得 PDF 时，自动按 DOI 核对 PMC 官方记录并尝试下载全文；只有文章页时保留链接，再按配置决定是否调用 Sci-Hub。
 
@@ -13,7 +13,7 @@
 ## ✨ 功能特点
 
 - 🔎 按关键词/标题/原始查询语句检索 Scopus
-- 🔎 通过 SerpAPI 检索谷歌学术、提取 DOI；默认搜索两个来源并记录来源信息
+- 🔎 通过 SerpAPI 检索谷歌学术、提取 DOI；默认搜索四个来源并记录来源信息
 - 🧾 返回结构化条目（DOI/title/year/source/cited_by）
 - ⬇️ 基于 DOI 自动下载
 - 🟢 Unpaywall 优先（开放获取优先）
@@ -28,6 +28,7 @@
 
 - `SKILL.md` - Skill 行为与策略映射
 - `agents/openai.yaml` - Agent 界面元信息
+- `scripts/search_crossref.py` - Crossref 元数据检索与 DOI 导出（无需 API Key）
 - `scripts/search_scopus.py` - Scopus 检索脚本
 - `scripts/search_google_scholar.py` - SerpAPI 谷歌学术检索与 DOI 导出
 - `references/multi-source-search.md` - 智能体多源搜索、合并 DOI、调用原下载流程的操作说明
@@ -39,6 +40,26 @@
 
 ### 1）获取 API 访问能力
 
+#### Springer Nature
+
+Springer Nature Meta v2 需要配置 `SPRINGER_NATURE_API_KEY`。
+
+#### Crossref
+
+只搜某个出版商时可用 `--publisher Wiley`，也支持其他 Crossref 会员名称或编号。只搜某本期刊时用 `--journal Science` 或 ISSN，再用 `--keywords` 指定论文主题。
+
+下表是出版商快捷名称；单本期刊的编号见[完整刊名与 ISSN 表（CSV）](references/crossref-journals.csv)。
+
+| `--publisher` | Crossref 会员编号 |
+| --- | --- |
+| Wiley | 311 |
+| ACS | 316 |
+| RSC | 292 |
+| AAAS | 221 |
+
+
+可以直接说“只用 Crossref 搜索钙钛矿太阳能电池论文”。搜索无需注册或配置 Key；可选设置 `CROSSREF_MAILTO` 向 Crossref 提供联系邮箱。下载全文沿用原有配置。[Crossref 官方 API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
+
 #### Elsevier / Scopus API Key
 
 1. 注册 Elsevier 开发者账号：<https://dev.elsevier.com/>
@@ -47,7 +68,7 @@
 
 #### SerpAPI API Key
 
-在 <https://serpapi.com/> 获取 API Key，用于谷歌学术搜索。默认搜索全部来源需要同时配置两个搜索 Key。
+在 <https://serpapi.com/> 获取 API Key，用于谷歌学术搜索。Crossref 无需搜索 Key。
 
 #### Unpaywall 邮箱
 
@@ -149,12 +170,13 @@ $sci-papers-downloder 帮我下载一批行人仿真论文
 ```powershell
 $env:ELSEVIER_API_KEY = "你的_elsevier_api_key"
 $env:SERPAPI_API_KEY = "你的_serpapi_api_key"
+$env:SPRINGER_NATURE_API_KEY = "<your_springer_nature_key>"
 $env:UNPAYWALL_EMAIL = "你的邮箱@example.com"
 ```
 
 凭证必须在智能体执行脚本的环境中生效，仅在另一个终端设置可能不会传给已打开的客户端。若凭证缺失或来源失败，智能体会列明原因并继续可用的已选来源；不能把这种情况声称为“全部来源已搜索”。Sci-Hub fallback 保持原来的可选配置及默认行为。
 
-默认执行时，智能体先说明：“本次将使用 Scopus（Elsevier）和谷歌学术（SerpAPI）搜索，合并去重 DOI 后使用原有下载流程。”无需用户再次选择来源。
+默认执行时，智能体先说明：“本次将使用 Scopus（Elsevier）、谷歌学术（SerpAPI）、Crossref 和 Springer Nature 搜索，合并去重 DOI 后使用原有下载流程。”无需用户再次选择来源。
 
 ## ⚖️ 合规与伦理说明
 
@@ -191,7 +213,7 @@ python scripts/download_open_access.py --doi-file scholar_dois.txt --outdir ./do
 
 搜索脚本本身不会下载或调用下载器。`--doi-out` 导出每行一个 DOI，过滤缺失值并按大小写不敏感去重；JSON 仍保留无 DOI 的论文。如果 DOI 文件为空，先检查搜索结果，无需执行下载命令。
 
-明确要求谷歌学术时只使用该搜索入口；未指定来源时使用 Scopus 和谷歌学术，按 `references/multi-source-search.md` 合并去重 DOI 后交给原下载流程。数量上限针对整个任务，重复 DOI 只下载一次。
+明确要求谷歌学术时只使用该搜索入口；未指定来源时使用 Scopus、谷歌学术、Crossref 和 Springer Nature，按 `references/multi-source-search.md` 合并去重 DOI 后交给原下载流程。数量上限针对整个任务，重复 DOI 只下载一次。
 
 搜索参数说明：
 
