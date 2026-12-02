@@ -192,6 +192,7 @@ Include:
 
 - `scripts/search_scopus.py`: Scopus query + metadata extraction
 - `scripts/download_open_access.py`: Unpaywall, official PMC copies and optional fallback
+- `scripts/download_pmc_copy.py`: shared module for checking the official PMC record and downloading its PDF
 - `scripts/topic_batch_download.py`: quantity-aware and latest-aware end-to-end runner
 
 ## Additional search source: Google Scholar via SerpAPI

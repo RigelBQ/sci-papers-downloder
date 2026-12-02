@@ -2,17 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.2.1] - 2026-12-02
+## [1.2]
 
-- Automatically check official PMC copies after Unpaywall and before optional Sci-Hub.
-- Retry previous failures with `retry_failed_downloads.py`.
-
-## [1.2.0] - User test build
-
-- Added an opt-in enhanced DOI downloader. It can retry failed items from a
-  download report without another Scopus or Google Scholar search.
-- Enhanced mode checks open copies, retries temporary network errors and
-  reports the outcome of individual addresses. It defaults to open access only.
+- After Unpaywall, automatically check official PMC copies before the optional Sci-Hub fallback.
+- Use `retry_failed_downloads.py` to retry failed DOIs without spending search quota.
+- Record per-address retry results and use the bundled public CA certificates.
 
 ## [0.1.0] - 2026-02-09
 

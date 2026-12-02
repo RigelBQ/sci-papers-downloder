@@ -12,7 +12,7 @@ import urllib.error
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import oa_recovery as oa
+import download_pmc_copy as oa
 
 
 DOI = "10.1234/example"
@@ -74,8 +74,8 @@ class RecoveryTests(unittest.TestCase):
 
         opener = Mock()
         opener.open.side_effect = open_response
-        self.enter_patch(patch("oa_recovery.urllib.request.build_opener", return_value=opener))
-        self.enter_patch(patch("oa_recovery.time.sleep"))
+        self.enter_patch(patch("download_pmc_copy.urllib.request.build_opener", return_value=opener))
+        self.enter_patch(patch("download_pmc_copy.time.sleep"))
 
     def enter_patch(self, manager):
         value = manager.start()
@@ -277,7 +277,7 @@ class RecoveryTests(unittest.TestCase):
         unsupported = OSError(22, "operation not supported")
         unsupported.winerror = 50
         response = Response(PDF, "application/pdf")
-        with patch("oa_recovery.os.link", side_effect=unsupported):
+        with patch("download_pmc_copy.os.link", side_effect=unsupported):
             saved = oa.save_pdf(response, response.read(8), self.outdir, "example")
         self.assertEqual(saved.read_bytes(), PDF)
         self.assertEqual(existing.read_bytes(), b"existing")
@@ -296,7 +296,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_bundle_augments_secure_default_context(self):
         secure = Mock()
-        with patch("oa_recovery.ssl.create_default_context", return_value=secure) as factory:
+        with patch("download_pmc_copy.ssl.create_default_context", return_value=secure) as factory:
             self.assertIs(oa.make_context(Path("public.pem")), secure)
         factory.assert_called_once_with()
         secure.load_verify_locations.assert_called_once_with(cafile="public.pem")

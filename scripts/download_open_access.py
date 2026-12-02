@@ -398,7 +398,7 @@ def process_doi(
         result["primary_error"] = "missing_unpaywall_email"
         return result
 
-    import oa_recovery as oa
+    import download_pmc_copy as oa
 
     primary_status = "failed"
     primary_error = None

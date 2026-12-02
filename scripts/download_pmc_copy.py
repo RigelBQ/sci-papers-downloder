@@ -1,4 +1,4 @@
-"""Optional DOI recovery using Unpaywall and the public PMC Cloud dataset."""
+"""Download verified PMC article copies and resolve open copies for DOI retries."""
 
 from collections import deque
 import errno

@@ -17,7 +17,7 @@ from download_open_access import (
     resolve_scihub_command,
     safe_filename,
 )
-from oa_recovery import make_context, recover_doi
+from download_pmc_copy import make_context, recover_doi
 
 
 CA_BUNDLE = Path(__file__).resolve().parents[1] / "certificates" / "cacert.pem"
