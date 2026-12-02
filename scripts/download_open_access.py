@@ -54,7 +54,7 @@ def parse_args() -> argparse.Namespace:
         choices=["off", "auto", "force"],
         default="auto",
         help=(
-            "Fallback mode: off=Unpaywall only; auto=run fallback when Unpaywall path fails; "
+            "Fallback mode: off=Unpaywall and PMC only; auto=run fallback after both open sources; "
             "force=skip Unpaywall and use scihub-cli only"
         ),
     )
@@ -177,7 +177,7 @@ def fetch_url_bytes(url: str, timeout: int) -> Tuple[bytes, str, str]:
 
 
 def is_pdf(data: bytes, content_type: str) -> bool:
-    return data.startswith(b"%PDF") or "pdf" in (content_type or "").lower()
+    return data.startswith(b"%PDF-") and b"%%EOF" in data[-4096:]
 
 
 def safe_filename(value: str, default: str) -> str:
@@ -398,6 +398,8 @@ def process_doi(
         result["primary_error"] = "missing_unpaywall_email"
         return result
 
+    import oa_recovery as oa
+
     primary_status = "failed"
     primary_error = None
 
@@ -429,6 +431,8 @@ def process_doi(
             else:
                 out_path = unique_path(outdir / f"{filename_base}.pdf")
                 for candidate in candidates:
+                    if oa.pmc_page(candidate):
+                        continue  # Use the official PMC data service below.
                     ok, resolved_url, error = attempt_download(candidate, out_path, timeout)
                     if ok:
                         result["status"] = "downloaded"
@@ -446,15 +450,23 @@ def process_doi(
     result["primary_status"] = primary_status
     result["primary_error"] = primary_error
 
+    result.update(status=primary_status, error=primary_error, attempts=[], landing_urls=[])
+    try:
+        bundle = Path(__file__).resolve().parents[1] / "certificates" / "cacert.pem"
+        http = oa.RecoveryHTTP(oa.make_context(bundle), timeout, 1, result["attempts"])
+        _, pmcid = oa.location_candidates(record or {}, [])
+        if oa.download_pmc_copy(doi, email, outdir, filename_base, http, result, pmcid):
+            return result
+        if primary_status == "no_oa" and result["status"] == "no_oa":
+            if result["attempts"][-1]["outcome"] != "pmc_no_mapping":
+                result.update(status="failed", error="pmc_lookup_incomplete")
+    except (OSError, ValueError):
+        result.update(status="failed", error="pmc_check_failed")
     if fallback.mode != "auto":
-        result["status"] = primary_status
-        result["error"] = primary_error
         return result
 
     if fallback.command is None:
         result["fallback_attempted"] = False
-        result["status"] = primary_status
-        result["error"] = primary_error
         result["fallback_error"] = fallback.setup_error
         return result
 
@@ -469,8 +481,9 @@ def process_doi(
         result["fallback_error"] = None
         return result
 
-    result["status"] = "failed"
-    result["error"] = primary_error or fallback_error
+    if result["status"] != "landing_page_only":
+        result["status"] = "failed"
+    result["error"] = result["error"] or fallback_error
     result["fallback_error"] = fallback_error
     result["download_method"] = None
     return result
@@ -493,6 +506,8 @@ def print_text_summary(summary: Dict[str, Any]) -> None:
         print(f"   Title: {item.get('title') or 'N/A'}")
         print(f"   URL: {item.get('resolved_url') or 'N/A'}")
         print(f"   Path: {item.get('path') or 'N/A'}")
+        for page in item.get("landing_urls", []):
+            print(f"   Article page: {page}")
         if item.get("error"):
             print(f"   Error: {item['error']}")
         if item.get("fallback_error"):

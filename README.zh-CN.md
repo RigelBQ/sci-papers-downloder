@@ -6,7 +6,7 @@
 
 1. 未指定搜索源时，先向用户列出 Scopus（Elsevier）和谷歌学术（SerpAPI），搜索两者并合并去重 DOI；指定来源时仅使用指定来源。
 2. 优先走 Unpaywall（合法 OA）下载。
-3. OA 不可用时，可选使用 Sci-Hub CLI 作为 fallback。
+3. 普通下载先尝试 Unpaywall。未取得 PDF 时，自动按 DOI 核对 PMC 官方记录并尝试下载全文；只有文章页时保留链接，再按配置决定是否调用 Sci-Hub。
 
 > 适用于 AI 对话场景（如“下载一批”“下载最新论文”）以及自动化 Agent 流程。
 
@@ -32,6 +32,7 @@
 - `scripts/search_google_scholar.py` - SerpAPI 谷歌学术检索与 DOI 导出
 - `references/multi-source-search.md` - 智能体多源搜索、合并 DOI、调用原下载流程的操作说明
 - `scripts/download_open_access.py` - DOI 下载脚本（Unpaywall + fallback）
+- `scripts/retry_failed_downloads.py` - 按上一轮报告重试失败 DOI
 - `scripts/topic_batch_download.py` - 主题检索 + 数量/最新策略一体化下载
 
 ## 🚀 快速开始
@@ -107,6 +108,16 @@ python3 scripts/topic_batch_download.py \
 
 后续可解析 `summary.json` 获取下载路径、状态和 DOI 列表。
 
+## 重试失败的论文
+
+上传上一次下载的 JSON 报告，输入 **“重试上次失败的论文”**。已成功的 DOI 会跳过，重试无需重新搜索，也不消耗 SerpAPI 额度。只有失败 DOI 清单时也可以直接提供。重试默认只查开放副本。
+
+```bash
+python3 scripts/retry_failed_downloads.py --retry-report ./summary.json --outdir ./downloads --json --out ./retry-results.json
+```
+
+若一次运行生成了多份下载报告，可重复传入 `--retry-report`。若只有每行一个 DOI 的文本文件，用 `--doi-file ./dois.txt`。给重试结果使用新文件名，以便与上轮报告核对。
+
 ## 🧷 可选：安装 Sci-Hub fallback 工具
 
 ```bash
@@ -121,7 +132,7 @@ uv tool install git+https://github.com/Oxidane-bot/scihub-cli.git
 
 ## 🔌 打包、安装和调用
 
-发布包 `sci-papers-downloder.zip` 的根目录包含 `SKILL.md`，并保留 `scripts/`、`references/`、`agents/` 和许可证。包内不包含真实密钥、下载结果或缓存。
+Skill 压缩包的根目录包含 `SKILL.md`，并附带脚本、操作说明、智能体配置、公共 CA 证书包及相应许可证。
 
 **WorkBuddy：** 在“技能 → 添加技能 → 上传技能”选择该 ZIP，安装并启用。通过宿主提供的技能选择入口选中它，再输入“帮我下载一批行人仿真论文”。具体斜杠调用名称以当前客户端显示为准，`openai.yaml` 不会注册跨产品通用的斜杠命令。[官方安装说明](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)
 
@@ -133,7 +144,7 @@ $sci-papers-downloder 帮我下载一批行人仿真论文
 
 显示名称与技能标识均设置为 `sci-papers-downloder`。`agents/openai.yaml` 用于读取该配置的宿主；核心行为由 `SKILL.md` 决定。[官方技能说明](https://learn.chatgpt.com/docs/build-skills)
 
-首次运行需要可用的 Python 3，并配置 API Key 和下载邮箱；不需要额外 Python 包。Windows PowerShell 可设置：
+首次运行需要可用的 Python 3。按主题检索时，配置所选搜索源的 API Key，下载需要 Unpaywall 邮箱。Windows PowerShell 可设置：
 
 ```powershell
 $env:ELSEVIER_API_KEY = "你的_elsevier_api_key"
@@ -153,12 +164,11 @@ $env:UNPAYWALL_EMAIL = "你的邮箱@example.com"
 
 ## 📄 许可证
 
-MIT，详见 [LICENSE](./LICENSE)。
+Skill 源码使用 MIT 许可证。公共 CA 证书的来源和许可随包提供。[源码许可证](./LICENSE) · [证书包说明](./certificates/NOTICE.md)
 
 ## 新增：通过 SerpAPI 搜索谷歌学术并提取 DOI
 
-本扩展仅新增 `scripts/search_google_scholar.py`，用于搜索和提取 DOI。
-原来的三个脚本和下载实现保持不变，不新增下载入口；技能指令与入口配置已更新为默认多源搜索。
+`scripts/search_google_scholar.py` 用于搜索和提取 DOI。默认多源搜索通过原有 DOI 下载入口获取全文。
 
 无需额外 Python 依赖。在 [SerpAPI](https://serpapi.com/) 获取 API Key 后，
 在 Windows PowerShell 中设置（当前窗口有效）：

@@ -276,6 +276,8 @@ def print_text_summary(summary: Dict[str, Any]) -> None:
         print(f"   Cited by: {item.get('cited_by')}")
         print(f"   URL: {item.get('resolved_url') or 'N/A'}")
         print(f"   Path: {item.get('path') or 'N/A'}")
+        for page in item.get("landing_urls", []):
+            print(f"   Article page: {page}")
         if item.get("error"):
             print(f"   Error: {item['error']}")
 

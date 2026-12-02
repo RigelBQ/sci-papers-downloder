@@ -1,7 +1,7 @@
 interface:
   display_name: "sci-papers-downloder"
   short_description: "Search Scopus + Google Scholar; reuse DOI downloads"
-  default_prompt: "使用 $sci-papers-downloder 帮我下载一批论文，未指定来源时先列出 Scopus（Elsevier）和谷歌学术（SerpAPI），搜索两者并合并去重 DOI，再交给原有下载流程。"
+  default_prompt: "使用 $sci-papers-downloder 帮我下载一批论文，未指定来源时先列出 Scopus（Elsevier）和谷歌学术（SerpAPI），搜索两者并合并去重 DOI，先用 Unpaywall 下载，失败后自动核对 PMC 官方副本。"
 
 policy:
   allow_implicit_invocation: true

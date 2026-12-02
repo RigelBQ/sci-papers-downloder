@@ -6,7 +6,7 @@ A practical AI skill for **searching papers from Elsevier/Scopus and Google Scho
 
 1. Announce and search both Scopus and Google Scholar by default, or only explicitly selected sources, then merge and deduplicate DOI candidates.
 2. Try legal OA download via Unpaywall first.
-3. Optionally use Sci-Hub CLI as a fallback when OA is unavailable.
+3. Downloads try Unpaywall first, then check PMC for an official PDF. An article page is reported separately. The optional Sci-Hub fallback runs last.
 
 > Designed for conversational AI use ("download a batch", "download latest papers") and automated agent workflows.
 
@@ -32,6 +32,7 @@ A practical AI skill for **searching papers from Elsevier/Scopus and Google Scho
 - `scripts/search_google_scholar.py` - SerpAPI Google Scholar search and DOI export
 - `references/multi-source-search.md` - agent procedure for source selection, merging and original download handoff
 - `scripts/download_open_access.py` - DOI downloader (Unpaywall + fallback)
+- `scripts/retry_failed_downloads.py` - retry failed DOIs from a previous report
 - `scripts/topic_batch_download.py` - end-to-end topic search + quantity/latest-aware download
 
 ## 🚀 Quick Start
@@ -107,6 +108,16 @@ python3 scripts/topic_batch_download.py \
 
 Then parse `summary.json` for downloaded paths, statuses, and DOI lists.
 
+## Retry failed papers
+
+Attach the previous download JSON and ask **“Retry the failed papers.”** The retry skips previous successes and uses no search quota. It also accepts a list of failed DOIs. Retries default to open copies only.
+
+```bash
+python3 scripts/retry_failed_downloads.py --retry-report ./summary.json --outdir ./downloads --json --out ./retry-results.json
+```
+
+Repeat `--retry-report` for multiple download reports from one run, or use `--doi-file ./dois.txt` for a text file with one DOI per line. Give the new report its own filename so you can compare it with the original.
+
 ## 🧷 Optional: Install Sci-Hub CLI fallback
 
 ```bash
@@ -121,7 +132,7 @@ uv tool install git+https://github.com/Oxidane-bot/scihub-cli.git
 
 ## 🔌 Package, install and invoke
 
-The release ZIP has `SKILL.md` at its root, plus the bundled scripts, references, agent metadata and license. No real credentials, download results or caches are included.
+The release ZIP has `SKILL.md` at its root, along with the scripts, references, agent metadata, public CA bundle and licenses.
 
 **WorkBuddy:** Use Skills → Add skill → Upload skill, select the ZIP and enable it. Select the installed skill using the host's skill picker, then enter your paper request. Exact slash-command names depend on the host; `openai.yaml` does not register a universal slash command. [Official installation guide](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market).
 
@@ -133,7 +144,7 @@ $sci-papers-downloder Download a batch of pedestrian simulation papers.
 
 Both skill identity and configured display name are `sci-papers-downloder`. `agents/openai.yaml` configures hosts that read it; `SKILL.md` contains the portable behavior. [Official skills documentation](https://learn.chatgpt.com/docs/build-skills).
 
-First use requires Python 3, search API keys and the existing download email configuration. No extra Python packages are required. On Windows PowerShell:
+First use requires Python 3. Topic searches use the selected providers' API keys. Downloads use the Unpaywall email. On Windows PowerShell:
 
 ```powershell
 $env:ELSEVIER_API_KEY = "your_elsevier_api_key"
@@ -151,13 +162,12 @@ Credentials must reach the environment in which the agent runs scripts. Setting 
 
 ## 📄 License
 
-MIT - see [LICENSE](./LICENSE).
+The skill source is MIT-licensed. Attribution and licensing information for the public CA bundle ships with the skill. [Source license](./LICENSE) · [CA bundle notice](./certificates/NOTICE.md).
 
 ## Additional source: Google Scholar search and DOI extraction
 
 `scripts/search_google_scholar.py` adds SerpAPI search and DOI extraction only.
-The three original scripts and download implementation remain unchanged. Agent metadata and instructions now select all sources by default.
-No additional download runner is provided, and search never invokes downloads.
+The default multi-source search passes its DOI list to the original downloader.
 
 Set `SERPAPI_API_KEY` using a key from [SerpAPI](https://serpapi.com/).
 Search needs no Elsevier key or Unpaywall email, and no extra Python packages.

@@ -1,10 +1,7 @@
 # Agent workflow: selected sources to the original DOI downloader
 
-Use this workflow for the default all-source request or an explicit source
-selection, including Google-Scholar-only downloads. It is an agent procedure,
-not a new download implementation. Keep the
-three original scripts unchanged. For an explicit Scopus-only request, the
-original `topic_batch_download.py` remains available.
+Use this workflow for new topics with all sources or an explicit source
+selection. For Scopus-only requests, `topic_batch_download.py` also provides an end-to-end shortcut.
 
 ## 1. Select and announce sources
 
@@ -51,7 +48,7 @@ too small to search every source, explain this limit instead of claiming that
 all were searched.
 
 Search count is not successful download count. Count downloads only from the
-original downloader's actual `status == "downloaded"` results. Do not expand
+selected downloader's actual `status == "downloaded"` results. Do not expand
 caps automatically to promise an exact success count.
 The quantity/target/cap options are planning inputs, not arguments accepted by
 `search_google_scholar.py` or `search_scopus.py`; pass their allocated scan
@@ -120,17 +117,16 @@ a separate search report. A DOI supplied by both sources is attempted once.
 
 ## 5. Hand off to the existing download flow
 
-Use only the original DOI download entry point, with its existing credentials,
-Unpaywall-first behavior, fallback resolution, timeouts and output handling:
+For ordinary requests, use the original DOI download entry point with its
+existing credentials, fallback resolution, timeouts and output handling:
 
 ```bash
 python3 <skill-dir>/scripts/download_open_access.py --doi-file <task-dir>/doi-batch-1.txt --outdir <task-dir>/downloads --json --out <task-dir>/download-batch-1.json
 ```
 
-Pass through download options explicitly supplied by the user; otherwise keep
-the original defaults, including `--scihub-fallback auto`. Check its email
-requirements before downloading. Do not reimplement download operations or
-change the existing downloader's behavior.
+Pass through the user's download options. The original entry point defaults to
+`--scihub-fallback auto`. The downloader automatically checks PMC before Sci-Hub. For a previous report, follow [Retry failed downloads](../SKILL.md#retry-failed-downloads).
+Both entry points use an Unpaywall email.
 
 To honor a success target without changing the downloader, feed it batches no
 larger than the remaining success allowance or attempt allowance. Inspect each

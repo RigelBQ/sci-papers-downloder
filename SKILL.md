@@ -1,23 +1,21 @@
 ---
 name: sci-papers-downloder
-description: Search and download academic papers / 检索和下载论文. Search Scopus (Elsevier) and Google Scholar (SerpAPI) by default, or user-specified sources; extract DOI and reuse the Unpaywall-first downloader with optional scihub-cli fallback. Includes quantity and freshness handling.
+description: Search and download academic papers / 检索和下载论文. Search Scopus (Elsevier) and Google Scholar (SerpAPI) by default, or user-specified sources. Download by DOI via Unpaywall, then check PMC for an official PDF. Retry failed DOIs from previous reports / 重试上次失败的论文.
 ---
 
 # sci papers downloder
 
 ## Overview
 
-Use this pipeline:
-
-1. Announce selected sources, then search Scopus (Elsevier) and Google Scholar (SerpAPI) by default. If the user specifies sources, use only those.
-2. Download by DOI via Unpaywall first.
-3. If needed, fallback to `scihub-cli`.
+1. For a new topic, announce the selected sources and search them. Select both Scopus (Elsevier) and Google Scholar (SerpAPI) by default. For existing DOIs or previous download reports, skip search.
+2. Try Unpaywall first. After an unsuccessful attempt, check the official PMC record for the DOI and download its PDF when available. Then use the configured optional Sci-Hub fallback.
+3. For “重试上次失败的论文”, follow [Retry failed downloads](#retry-failed-downloads).
 
 ## Start here: source selection and execution
 
-This section controls source selection for the whole skill. The scripts keep
-their existing interfaces; the agent coordinates search and hands DOI files to
-the original downloader. Read [references/multi-source-search.md](references/multi-source-search.md)
+This section controls source selection for the whole skill. The agent
+coordinates search and hands DOI files to the selected downloader.
+Read [references/multi-source-search.md](references/multi-source-search.md)
 for the multi-source workflow, merging, bounded quantity handling and reporting.
 
 - No source specified: select **all supported sources**, currently Scopus
@@ -29,11 +27,11 @@ for the multi-source workflow, merging, bounded quantity handling and reporting.
 - Check credential presence without printing credential values. Report missing
   credentials and failed sources individually. Continue other selected sources
   when possible, and state clearly if the full selection could not be searched.
-- For the default multi-source request, search both sources before downloading,
-  merge and deduplicate DOI candidates, then use `download_open_access.py`.
+- For a multi-source topic request, search the selected sources before downloading,
+  merge and deduplicate DOI candidates, then use the DOI downloader.
   Do not run the Scopus-only end-to-end script as the entire default workflow.
-- If the user already supplies DOIs and asks only to download, use the original
-  downloader directly; no source search is necessary.
+- For existing DOIs or a request to retry previous downloads, skip source searches.
+  Use the DOI downloader for new requests and the retry entry point for failed items.
 - Resolve script paths relative to this installed `SKILL.md`, not the shell's
   current directory. Write search files, DOI lists and downloads to the user's
   task directory. Use an available Python 3 interpreter.
@@ -109,9 +107,7 @@ sources, as described in the linked workflow.
 
 ## Original Scopus-only command (end-to-end)
 
-Use `scripts/topic_batch_download.py` for explicitly Scopus-only search + download
-in one step. For the default all-source task, follow the multi-source workflow
-above and use the original DOI downloader after merging search results.
+Use `scripts/topic_batch_download.py` when the user requests Scopus alone. It uses the same automatic PMC check as direct DOI downloads.
 
 ### Standard batch
 
@@ -154,6 +150,25 @@ python3 scripts/download_open_access.py --doi "10.2307/2392994" --outdir ./downl
 python3 scripts/download_open_access.py --doi-file ./dois.txt --outdir ./downloads --scihub-fallback auto
 ```
 
+## Retry failed downloads
+
+Use `scripts/retry_failed_downloads.py` for “重试上次失败的论文”. Read the download reports from the requested run. Pass each report with `--retry-report`
+and save the new report separately. For a user-provided list, use `--doi-file`
+(one DOI per line) or repeated `--doi`. If the run cannot be identified, ask
+for its report or the failing DOIs. A retry uses no Scopus or SerpAPI quota.
+
+```bash
+python3 scripts/retry_failed_downloads.py --retry-report ./download-batch-1.json --outdir ./downloads --json --out ./retry-results.json
+```
+
+The retry command uses `UNPAYWALL_EMAIL` or `--email`. It checks open copies
+with verified TLS and retries temporary network errors. Sci-Hub fallback is
+off for retries unless the user asks to enable it (`--scihub-fallback auto`).
+Report how many additional PDFs were saved, their paths and the per-DOI errors
+for the rest. List any available article pages separately from downloaded PDFs.
+For a retry, include the previously successful DOIs skipped and the total run
+time in seconds (`elapsed_seconds`).
+
 ## Fallback command resolution
 
 `download_open_access.py` chooses fallback command in order:
@@ -176,12 +191,11 @@ Include:
 ## Resources
 
 - `scripts/search_scopus.py`: Scopus query + metadata extraction
-- `scripts/download_open_access.py`: Unpaywall + fallback downloader
+- `scripts/download_open_access.py`: Unpaywall, official PMC copies and optional fallback
 - `scripts/topic_batch_download.py`: quantity-aware and latest-aware end-to-end runner
 
 ## Additional search source: Google Scholar via SerpAPI
 
-The original Scopus scripts, quantity plans and download implementation stay unchanged.
 When the user specifies Google Scholar / 谷歌学术 / SerpAPI, use
 `scripts/search_google_scholar.py` to search and extract DOI metadata. If no
 source is specified, search it alongside Scopus under the source-selection rule above.
@@ -189,8 +203,8 @@ source is specified, search it alongside Scopus under the source-selection rule 
 Set `SERPAPI_API_KEY` (or use `--api-key`). Search does not require an Elsevier
 key or Unpaywall email. No extra Python packages are needed.
 
-For search followed by download, export DOIs with `--doi-out`, then pass that
-file directly to the existing `download_open_access.py --doi-file` interface:
+For search followed by download, export DOIs with `--doi-out`. This example
+passes that file to the default `download_open_access.py --doi-file` interface.
 
 ```bash
 export SERPAPI_API_KEY="<your_serpapi_key>"
@@ -198,10 +212,8 @@ python3 scripts/search_google_scholar.py --keywords "pedestrian simulation" --co
 python3 scripts/download_open_access.py --doi-file scholar_dois.txt --outdir ./downloads --scihub-fallback auto
 ```
 
-The search script only writes metadata and DOI output; it does not download or
-invoke a downloader. Download credentials, Unpaywall-first behavior, fallback,
-timeouts and result handling remain those of the original download script.
-No new batch-download runner is provided.
+The search script writes metadata and DOI output. The default workflow uses
+the credentials, fallback, timeouts and result handling of the original downloader.
 
 Search-specific details:
 
